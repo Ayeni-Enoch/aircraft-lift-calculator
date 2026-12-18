@@ -1,0 +1,828 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aircraft Lift Calculator</title>
+    <!-- Tailwind CSS for responsive styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & JetBrains Mono for technical numbers -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        aero: {
+                            bg: '#0B1120',      // Deep midnight aerospace background
+                            card: '#111A2E',    // Elevated slate card
+                            input: '#0A101D',   // Darker recessed input
+                            border: '#1E2D4A',  // Subtle instrument border
+                            accent: '#38BDF8',  // Cyan HUD accent
+                            accentHover: '#0EA5E9',
+                            muted: '#94A3B8',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Subtle aviation grid background pattern */
+        body {
+            background-color: #0B1120;
+            background-image:
+                linear-gradient(to right, rgba(30, 45, 74, 0.25) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(30, 45, 74, 0.25) 1px, transparent 1px);
+            background-size: 32px 32px;
+        }
+        /* Hide default number input spinners for a cleaner mobile look */
+        input[type=number]::-webkit-inner-spin-button,
+        input[type=number]::-webkit-outer-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        input[type=number] {
+            -moz-appearance: textfield;
+        }
+        /* Responsive canvas styling */
+        canvas.airflow-canvas {
+            display: block;
+            width: 100%;
+            height: 230px;
+        }
+    </style>
+</head>
+<body class="text-slate-100 font-sans min-h-screen flex flex-col justify-between antialiased selection:bg-sky-500/30 selection:text-sky-200">
+
+    <!-- Main Container -->
+    <main class="w-full max-w-lg mx-auto px-4 py-6 sm:py-10 flex-grow">
+
+        <!-- Header / HUD Title -->
+        <header class="mb-6 flex items-center justify-between border-b border-aero-border pb-4">
+            <div>
+                <div class="inline-flex items-center gap-2 text-xs font-mono uppercase tracking-widest text-sky-400 mb-1">
+                    <span class="relative flex h-2 w-2">
+                        <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-sky-400 opacity-75"></span>
+                        <span class="relative inline-flex rounded-full h-2 w-2 bg-sky-500"></span>
+                    </span>
+                    Aerospace Eng. &bull; Project 01
+                </div>
+                <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-white">
+                    Aircraft Lift Calculator
+                </h1>
+            </div>
+            <!-- Airfoil / Plane SVG Icon -->
+            <div class="h-12 w-12 rounded-xl bg-aero-card border border-aero-border flex items-center justify-center text-sky-400 shadow-lg shrink-0">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/>
+                </svg>
+            </div>
+        </header>
+
+        <!-- Input Form Card -->
+        <section class="bg-aero-card/95 backdrop-blur-sm border border-aero-border rounded-2xl p-5 sm:p-6 shadow-xl mb-6">
+            <div class="flex items-center justify-between mb-4">
+                <h2 class="text-sm font-semibold uppercase tracking-wider text-aero-muted">Flight Parameters</h2>
+                <button id="resetBtn" type="button" class="text-xs font-medium text-sky-400 hover:text-sky-300 transition-colors px-2 py-1 rounded-md hover:bg-sky-500/10">
+                    Reset Defaults
+                </button>
+            </div>
+
+            <form id="liftForm" class="space-y-4" novalidate>
+
+                <!-- 1. Air Density -->
+                <div>
+                    <div class="flex justify-between items-baseline mb-1.5">
+                        <label for="airDensity" class="text-sm font-medium text-slate-200">
+                            Air Density (<span class="font-mono text-sky-400">&rho;</span>)
+                        </label>
+                        <span class="text-xs text-aero-muted">Sea level &approx; 1.225</span>
+                    </div>
+                    <div class="relative">
+                        <input
+                            type="number"
+                            id="airDensity"
+                            step="any"
+                            min="0"
+                            value="1.225"
+                            placeholder="e.g. 1.225"
+                            class="w-full bg-aero-input border border-aero-border rounded-xl px-4 py-3.5 pr-20 text-base font-mono text-white placeholder-slate-500 focus:outline-none focus:border-sky-400 focus:ring-2 focus:ring-sky-400/20 transition-all"
+                        >
+                        <span class="absolute right-4 top-1/2 -translate-y-1/2 text-xs font-mono text-aero-muted pointer-events-none">kg/m&sup3;</span>
+                    </div>
+                    <p id="airDensityError" class="hidden text-xs text-rose-400 mt-1.5 ml-1"></p>
+                </div>
+
+                <!-- 2. Airspeed -->
+                <div>
+                    <div class="flex justify-between items-baseline mb-1.5">
+                        <label for="airspeed" class="text-sm font-medium text-slate-200">
+                            Airspeed (<span class="font-mono text-sky-400">v</span>)
+                        </label>
+                        <span class="text-xs text-aero-muted">True airspeed</span>
+                    </div>
+                    <div class="relative">
+                        <input
+                            type="number"
+                            id="airspeed"
+                            step="any"
+                            min="0"
+                            value="70"
+                            placeholder="e.g. 70"
+                            class="w-full bg-aero-input border border-aero-border rounded-xl px-4 py-3.5 pr-16 text-base font-mono text-white placeholder-slate-500 focus:outline-none focus:border-sky-400 focus:ring-2 focus:ring-sky-400/20 transition-all"
+                        >
+                        <span class="absolute right-4 top-1/2 -translate-y-1/2 text-xs font-mono text-aero-muted pointer-events-none">m/s</span>
+                    </div>
+                    <p id="airspeedError" class="hidden text-xs text-rose-400 mt-1.5 ml-1"></p>
+                </div>
+
+                <!-- 3. Wing Area -->
+                <div>
+                    <div class="flex justify-between items-baseline mb-1.5">
+                        <label for="wingArea" class="text-sm font-medium text-slate-200">
+                            Wing Area (<span class="font-mono text-sky-400">S</span>)
+                        </label>
+                        <span class="text-xs text-aero-muted">Cessna 172 &approx; 16.2</span>
+                    </div>
+                    <div class="relative">
+                        <input
+                            type="number"
+                            id="wingArea"
+                            step="any"
+                            min="0"
+                            value="16.2"
+                            placeholder="e.g. 16.2"
+                            class="w-full bg-aero-input border border-aero-border rounded-xl px-4 py-3.5 pr-16 text-base font-mono text-white placeholder-slate-500 focus:outline-none focus:border-sky-400 focus:ring-2 focus:ring-sky-400/20 transition-all"
+                        >
+                        <span class="absolute right-4 top-1/2 -translate-y-1/2 text-xs font-mono text-aero-muted pointer-events-none">m&sup2;</span>
+                    </div>
+                    <p id="wingAreaError" class="hidden text-xs text-rose-400 mt-1.5 ml-1"></p>
+                </div>
+
+                <!-- 4. Lift Coefficient -->
+                <div>
+                    <div class="flex justify-between items-baseline mb-1.5">
+                        <label for="liftCoefficient" class="text-sm font-medium text-slate-200">
+                            Lift Coefficient (<span class="font-mono text-sky-400">C<sub>L</sub></span>)
+                        </label>
+                        <span class="text-xs text-aero-muted">Dimensionless</span>
+                    </div>
+                    <div class="relative">
+                        <input
+                            type="number"
+                            id="liftCoefficient"
+                            step="any"
+                            min="0"
+                            value="0.5"
+                            placeholder="e.g. 0.5"
+                            class="w-full bg-aero-input border border-aero-border rounded-xl px-4 py-3.5 pr-14 text-base font-mono text-white placeholder-slate-500 focus:outline-none focus:border-sky-400 focus:ring-2 focus:ring-sky-400/20 transition-all"
+                        >
+                        <span class="absolute right-4 top-1/2 -translate-y-1/2 text-xs font-mono text-aero-muted pointer-events-none">C<sub>L</sub></span>
+                    </div>
+                    <p id="liftCoefficientError" class="hidden text-xs text-rose-400 mt-1.5 ml-1"></p>
+                </div>
+
+                <!-- Submit Button -->
+                <button
+                    type="submit"
+                    class="w-full mt-2 bg-sky-500 hover:bg-sky-400 active:scale-[0.98] text-slate-950 font-bold text-base py-4 px-6 rounded-xl shadow-lg shadow-sky-500/20 transition-all flex items-center justify-center gap-2"
+                >
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                        <rect width="16" height="20" x="4" y="2" rx="2"/>
+                        <line x1="8" x2="16" y1="6" y2="6"/>
+                        <line x1="16" x2="16" y1="14" y2="18"/>
+                        <path d="M16 10h.01"/><path d="M12 10h.01"/><path d="M8 10h.01"/><path d="M12 14h.01"/><path d="M8 14h.01"/><path d="M12 18h.01"/><path d="M8 18h.01"/>
+                    </svg>
+                    Calculate Lift
+                </button>
+            </form>
+        </section>
+
+        <!-- Results Card -->
+        <section id="resultsCard" class="bg-gradient-to-br from-aero-card to-[#0D1526] border border-sky-500/30 rounded-2xl p-5 sm:p-6 shadow-2xl mb-6 transition-all">
+            <div class="flex items-center justify-between mb-3">
+                <h2 class="text-xs font-mono uppercase tracking-widest text-sky-400">Calculated Output</h2>
+                <span id="statusBadge" class="text-[11px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                    Valid
+                </span>
+            </div>
+
+            <!-- Main Lift Display -->
+            <div class="py-3 text-center border-b border-aero-border mb-4">
+                <p class="text-xs uppercase tracking-wider text-aero-muted mb-1">Total Aerodynamic Lift (L)</p>
+                <div class="flex items-baseline justify-center gap-2 flex-wrap">
+                    <span id="liftResultN" class="text-3xl sm:text-4xl font-mono font-bold text-white tracking-tight">24,310.13</span>
+                    <span class="text-lg font-mono font-semibold text-sky-400">N</span>
+                </div>
+                <p class="text-sm font-mono text-aero-muted mt-1">
+                    &approx; <span id="liftResultKN" class="text-slate-200 font-semibold">24.31</span> kN
+                </p>
+            </div>
+
+            <!-- Echoed Input Summary Grid -->
+            <div class="grid grid-cols-2 gap-3 text-xs">
+                <div class="bg-aero-input/80 border border-aero-border rounded-xl p-3">
+                    <span class="text-aero-muted block mb-0.5">Air Density (&rho;)</span>
+                    <span id="echoDensity" class="font-mono font-semibold text-slate-200 text-sm">1.225 kg/m&sup3;</span>
+                </div>
+                <div class="bg-aero-input/80 border border-aero-border rounded-xl p-3">
+                    <span class="text-aero-muted block mb-0.5">Airspeed (v)</span>
+                    <span id="echoSpeed" class="font-mono font-semibold text-slate-200 text-sm">70 m/s</span>
+                </div>
+                <div class="bg-aero-input/80 border border-aero-border rounded-xl p-3">
+                    <span class="text-aero-muted block mb-0.5">Wing Area (S)</span>
+                    <span id="echoArea" class="font-mono font-semibold text-slate-200 text-sm">16.2 m&sup2;</span>
+                </div>
+                <div class="bg-aero-input/80 border border-aero-border rounded-xl p-3">
+                    <span class="text-aero-muted block mb-0.5">Lift Coeff. (C<sub>L</sub>)</span>
+                    <span id="echoCL" class="font-mono font-semibold text-slate-200 text-sm">0.5</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- Airfoil Airflow Visualization Card (Directly below calculation results) -->
+        <section id="airflowSection" class="bg-aero-card/95 backdrop-blur-sm border border-aero-border rounded-2xl p-4 sm:p-5 shadow-xl mb-6">
+            <div class="flex items-center justify-between gap-2 mb-3">
+                <div>
+                    <h2 class="text-xs font-mono uppercase tracking-widest text-sky-400">Airfoil Airflow Visualization</h2>
+                    <p class="text-xs text-aero-muted mt-0.5">Live streamline &amp; downwash response to parameters</p>
+                </div>
+                <span id="flowLoadBadge" class="text-[11px] font-mono px-2.5 py-1 rounded-full bg-sky-500/10 text-sky-300 border border-sky-500/25 shrink-0">
+                    Load: Moderate
+                </span>
+            </div>
+
+            <!-- Canvas Viewport -->
+            <div class="relative rounded-xl overflow-hidden border border-aero-border bg-[#070C17]">
+                <canvas id="airflowCanvas" class="airflow-canvas"></canvas>
+            </div>
+
+            <!-- Live Aerodynamic Flow Telemetry -->
+            <div class="grid grid-cols-3 gap-2.5 mt-3 text-xs">
+                <div class="bg-aero-input/90 border border-aero-border rounded-xl p-2.5">
+                    <span class="text-aero-muted block text-[11px]">Flow Speed</span>
+                    <span id="telemetrySpeed" class="font-mono font-semibold text-sky-300 text-xs sm:text-sm">70.0 m/s</span>
+                </div>
+                <div class="bg-aero-input/90 border border-aero-border rounded-xl p-2.5">
+                    <span class="text-aero-muted block text-[11px]">Downwash Angle</span>
+                    <span id="telemetryDownwash" class="font-mono font-semibold text-emerald-300 text-xs sm:text-sm">&approx; 5.7&deg;</span>
+                </div>
+                <div class="bg-aero-input/90 border border-aero-border rounded-xl p-2.5">
+                    <span class="text-aero-muted block text-[11px]">Dyn. Pressure (q)</span>
+                    <span id="telemetryQ" class="font-mono font-semibold text-amber-300 text-xs sm:text-sm">3.00 kPa</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- Formula Reference Card -->
+        <section class="bg-aero-card/60 border border-aero-border rounded-2xl p-4 sm:p-5">
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-aero-muted mb-2">Formula Reference</h3>
+            <div class="bg-aero-input border border-aero-border rounded-xl py-3 px-4 text-center font-mono text-sm sm:text-base text-sky-300 tracking-wide">
+                L = &frac12; &middot; &rho; &middot; v&sup2; &middot; S &middot; C<sub>L</sub>
+            </div>
+            <p class="text-xs text-aero-muted mt-2.5 leading-relaxed">
+                Where <span class="font-mono text-slate-300">L</span> is lift in Newtons (N), <span class="font-mono text-slate-300">&rho;</span> is air density, <span class="font-mono text-slate-300">v</span> is true airspeed, <span class="font-mono text-slate-300">S</span> is wing area, and <span class="font-mono text-slate-300">C<sub>L</sub></span> is the lift coefficient.
+            </p>
+        </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="text-center py-4 text-xs text-slate-500 border-t border-aero-border/50">
+        Aircraft Lift Calculator &bull; Ready for Mobile &amp; Desktop
+    </footer>
+
+    <!-- Application Logic & Airflow Simulation -->
+    <script>
+        (function() {
+            // Default reference values (approx. Cessna 172 cruise at sea level)
+            const DEFAULTS = {
+                airDensity: 1.225,
+                airspeed: 70,
+                wingArea: 16.2,
+                liftCoefficient: 0.5
+            };
+
+            // Shared simulation state updated whenever inputs are validated/calculated
+            const simState = {
+                valid: true,
+                rho: DEFAULTS.airDensity,
+                v: DEFAULTS.airspeed,
+                s: DEFAULTS.wingArea,
+                cl: DEFAULTS.liftCoefficient,
+                liftN: 0,
+                liftKN: 0,
+                dynamicPressurePa: 0
+            };
+
+            // DOM Elements
+            const form = document.getElementById('liftForm');
+            const resetBtn = document.getElementById('resetBtn');
+            const statusBadge = document.getElementById('statusBadge');
+            const flowLoadBadge = document.getElementById('flowLoadBadge');
+
+            const inputs = {
+                airDensity: document.getElementById('airDensity'),
+                airspeed: document.getElementById('airspeed'),
+                wingArea: document.getElementById('wingArea'),
+                liftCoefficient: document.getElementById('liftCoefficient')
+            };
+
+            const errors = {
+                airDensity: document.getElementById('airDensityError'),
+                airspeed: document.getElementById('airspeedError'),
+                wingArea: document.getElementById('wingAreaError'),
+                liftCoefficient: document.getElementById('liftCoefficientError')
+            };
+
+            const outputs = {
+                liftN: document.getElementById('liftResultN'),
+                liftKN: document.getElementById('liftResultKN'),
+                echoDensity: document.getElementById('echoDensity'),
+                echoSpeed: document.getElementById('echoSpeed'),
+                echoArea: document.getElementById('echoArea'),
+                echoCL: document.getElementById('echoCL'),
+                telemetrySpeed: document.getElementById('telemetrySpeed'),
+                telemetryDownwash: document.getElementById('telemetryDownwash'),
+                telemetryQ: document.getElementById('telemetryQ')
+            };
+
+            // Helper to show/hide inline validation errors
+            function setFieldError(key, message) {
+                const inputEl = inputs[key];
+                const errorEl = errors[key];
+                if (message) {
+                    errorEl.textContent = message;
+                    errorEl.classList.remove('hidden');
+                    inputEl.classList.add('border-rose-500', 'focus:border-rose-500', 'focus:ring-rose-500/20');
+                    inputEl.classList.remove('border-aero-border', 'focus:border-sky-400', 'focus:ring-sky-400/20');
+                } else {
+                    errorEl.textContent = '';
+                    errorEl.classList.add('hidden');
+                    inputEl.classList.remove('border-rose-500', 'focus:border-rose-500', 'focus:ring-rose-500/20');
+                    inputEl.classList.add('border-aero-border', 'focus:border-sky-400', 'focus:ring-sky-400/20');
+                }
+            }
+
+            // Update telemetry and load badge based on current simulation state
+            function updateTelemetryDisplay() {
+                if (!simState.valid) {
+                    outputs.telemetrySpeed.textContent = '---';
+                    outputs.telemetryDownwash.textContent = '---';
+                    outputs.telemetryQ.textContent = '---';
+                    flowLoadBadge.textContent = 'Flow Paused';
+                    flowLoadBadge.className = 'text-[11px] font-mono px-2.5 py-1 rounded-full bg-rose-500/10 text-rose-400 border border-rose-500/20 shrink-0';
+                    return;
+                }
+
+                // Representative visual downwash angle scaling with CL
+                const downwashDeg = Math.min(28, simState.cl * 11.5);
+                const qKpa = simState.dynamicPressurePa / 1000;
+
+                outputs.telemetrySpeed.textContent = `${simState.v.toFixed(1)} m/s`;
+                outputs.telemetryDownwash.textContent = `\u2248 ${downwashDeg.toFixed(1)}\u00B0`;
+                outputs.telemetryQ.textContent = `${qKpa.toFixed(2)} kPa`;
+
+                // Categorize lift intensity for visual load cue
+                if (simState.liftKN < 5) {
+                    flowLoadBadge.textContent = 'Load: Light';
+                    flowLoadBadge.className = 'text-[11px] font-mono px-2.5 py-1 rounded-full bg-slate-500/15 text-slate-300 border border-slate-500/30 shrink-0';
+                } else if (simState.liftKN < 40) {
+                    flowLoadBadge.textContent = 'Load: Moderate';
+                    flowLoadBadge.className = 'text-[11px] font-mono px-2.5 py-1 rounded-full bg-sky-500/15 text-sky-300 border border-sky-500/30 shrink-0';
+                } else if (simState.liftKN < 120) {
+                    flowLoadBadge.textContent = 'Load: High';
+                    flowLoadBadge.className = 'text-[11px] font-mono px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 shrink-0';
+                } else {
+                    flowLoadBadge.textContent = 'Load: Heavy';
+                    flowLoadBadge.className = 'text-[11px] font-mono px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30 shrink-0';
+                }
+            }
+
+            // Validate inputs and calculate lift
+            function calculateLift() {
+                let isValid = true;
+                const values = {};
+
+                const labels = {
+                    airDensity: 'Air density',
+                    airspeed: 'Airspeed',
+                    wingArea: 'Wing area',
+                    liftCoefficient: 'Lift coefficient'
+                };
+
+                Object.keys(inputs).forEach((key) => {
+                    const raw = inputs[key].value.trim();
+                    if (raw === '') {
+                        setFieldError(key, `${labels[key]} is required.`);
+                        isValid = false;
+                        return;
+                    }
+
+                    const num = Number(raw);
+                    if (Number.isNaN(num)) {
+                        setFieldError(key, 'Please enter a valid number.');
+                        isValid = false;
+                    } else if (num < 0) {
+                        setFieldError(key, `${labels[key]} cannot be negative.`);
+                        isValid = false;
+                    } else {
+                        setFieldError(key, '');
+                        values[key] = num;
+                    }
+                });
+
+                if (!isValid) {
+                    simState.valid = false;
+                    statusBadge.textContent = 'Check Inputs';
+                    statusBadge.className = 'text-[11px] font-mono px-2 py-0.5 rounded-full bg-rose-500/10 text-rose-400 border border-rose-500/20';
+                    outputs.liftN.textContent = '---';
+                    outputs.liftKN.textContent = '---';
+                    updateTelemetryDisplay();
+                    return;
+                }
+
+                // Aerodynamic Lift Equation: L = 0.5 * rho * v^2 * S * C_L
+                const q = 0.5 * values.airDensity * (values.airspeed ** 2);
+                const liftN = q * values.wingArea * values.liftCoefficient;
+                const liftKN = liftN / 1000;
+
+                simState.valid = true;
+                simState.rho = values.airDensity;
+                simState.v = values.airspeed;
+                simState.s = values.wingArea;
+                simState.cl = values.liftCoefficient;
+                simState.liftN = liftN;
+                simState.liftKN = liftKN;
+                simState.dynamicPressurePa = q;
+
+                // Update Status Badge
+                statusBadge.textContent = 'Valid';
+                statusBadge.className = 'text-[11px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20';
+
+                // Format numbers with commas and 2 decimal places
+                outputs.liftN.textContent = liftN.toLocaleString('en-US', {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2
+                });
+                outputs.liftKN.textContent = liftKN.toLocaleString('en-US', {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2
+                });
+
+                // Echo input values clearly
+                outputs.echoDensity.textContent = `${values.airDensity} kg/m\u00B3`;
+                outputs.echoSpeed.textContent = `${values.airspeed} m/s`;
+                outputs.echoArea.textContent = `${values.wingArea} m\u00B2`;
+                outputs.echoCL.textContent = `${values.liftCoefficient}`;
+
+                updateTelemetryDisplay();
+            }
+
+            // =========================================================================
+            // AIRFOIL AIRFLOW VISUALIZATION (Canvas 2D Streamline & Lift Simulation)
+            // =========================================================================
+            const canvas = document.getElementById('airflowCanvas');
+            const ctx = canvas.getContext('2d');
+
+            let cssWidth = 0;
+            let cssHeight = 230;
+            let dpr = 1;
+            let animTime = 0;
+            let lastTimestamp = null;
+
+            // Streamline definitions across vertical bands from top to bottom
+            const STREAMLINE_COUNT = 11;
+            const streamlines = Array.from({ length: STREAMLINE_COUNT }, (_, idx) => ({
+                index: idx,
+                // Normalized vertical position in [0.14 .. 0.86]
+                baseYNorm: 0.14 + (idx / (STREAMLINE_COUNT - 1)) * 0.72,
+                phase: (idx * 0.37) % 1
+            }));
+
+            // Resize canvas cleanly to match container width and devicePixelRatio
+            function resizeAirflowCanvas() {
+                try {
+                    const rect = canvas.parentElement.getBoundingClientRect();
+                    cssWidth = Math.max(260, Math.floor(rect.width));
+                    cssHeight = 230;
+                    dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+                    canvas.width = Math.floor(cssWidth * dpr);
+                    canvas.height = Math.floor(cssHeight * dpr);
+                    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+                } catch (err) {
+                    // Fallback dimensions if container measurement fails
+                    cssWidth = 360;
+                    cssHeight = 230;
+                }
+            }
+
+            // Compute airfoil chord geometry & subtle pitch/camber cues
+            function getAirfoilGeometry() {
+                const chordLength = Math.min(Math.max(cssWidth * 0.42, 125), 220);
+                const centerX = cssWidth * 0.5;
+                const centerY = cssHeight * 0.54;
+                const leadX = centerX - chordLength * 0.48;
+                const trailX = centerX + chordLength * 0.52;
+
+                // Clamped CL influence for visual camber/pitch & downwash deflection
+                const clFactor = Math.min(Math.max(simState.cl, 0), 2.5);
+                const camberBoost = 0.09 + clFactor * 0.055;
+                const pitchAngle = -Math.min(clFactor * 0.06, 0.16); // Slight nose-up tilt with higher CL
+
+                return {
+                    centerX,
+                    centerY,
+                    leadX,
+                    trailX,
+                    chordLength,
+                    clFactor,
+                    camberBoost,
+                    pitchAngle
+                };
+            }
+
+            // Evaluate upper and lower surface y-offsets along normalized chord u in [0..1]
+            function airfoilSurfaceOffset(u, geom) {
+                const clampedU = Math.min(Math.max(u, 0), 1);
+                // Classic NACA-inspired thickness distribution
+                const thickness =
+                    5 *
+                    geom.camberBoost *
+                    geom.chordLength *
+                    (0.2969 * Math.sqrt(clampedU) -
+                        0.126 * clampedU -
+                        0.3516 * Math.pow(clampedU, 2) +
+                        0.2843 * Math.pow(clampedU, 3) -
+                        0.1036 * Math.pow(clampedU, 4));
+
+                // Parabolic camber line peaking near 40% chord
+                const camber =
+                    geom.chordLength *
+                    (0.03 + geom.clFactor * 0.035) *
+                    4 *
+                    clampedU *
+                    (1 - clampedU);
+
+                return {
+                    upperY: -(camber + thickness * 0.65),
+                    lowerY: -(camber - thickness * 0.35),
+                    camberY: -camber
+                };
+            }
+
+            // Compute vertical streamline displacement at horizontal position x
+            function computeStreamlineY(x, baseY, geom, timeSec) {
+                const { centerX, centerY, chordLength, clFactor, pitchAngle } = geom;
+                const dx = x - centerX;
+                const halfChord = chordLength * 0.52;
+
+                // Smooth bell-shaped influence around the airfoil chord
+                const influence = Math.exp(-Math.pow(dx / (halfChord * 1.15), 2));
+
+                // Relative position above or below airfoil centerline
+                const relY = baseY - centerY;
+                const isUpper = relY < 0;
+
+                // Upper flow arches upward more strongly with higher CL; lower flow is pushed slightly down
+                const archMagnitude = isUpper
+                    ? -(22 + clFactor * 18) * influence
+                    : (10 + clFactor * 9) * influence;
+
+                // Subtle wave ripple scaled by airspeed
+                const waveAmp = simState.v > 0 ? Math.min(2.4, 0.5 + simState.v * 0.015) : 0;
+                const wave = waveAmp * Math.sin(x * 0.035 - timeSec * (2 + simState.v * 0.08) + baseY * 0.05);
+
+                // Trailing-edge downwash: air behind the airfoil bends downward proportional to CL
+                const trailingFactor = x > centerX - chordLength * 0.1
+                    ? Math.min(1.35, Math.max(0, (x - (centerX - chordLength * 0.1)) / (chordLength * 0.95))) *
+                      Math.exp(-Math.max(0, (x - (centerX + chordLength * 1.15)) / (chordLength * 1.2)))
+                    : 0;
+                const downwashDeflection = trailingFactor * clFactor * 16;
+
+                // Gentle pitch tilt effect near the wing
+                const pitchOffset = (x - centerX) * Math.sin(pitchAngle) * influence;
+
+                return baseY + archMagnitude + downwashDeflection + pitchOffset + wave;
+            }
+
+            // Draw the airfoil profile and lift vector indicator
+            function drawAirfoilAndLift(geom) {
+                const { leadX, trailX, chordLength, centerX, centerY, pitchAngle, clFactor } = geom;
+                const steps = 48;
+
+                ctx.save();
+                ctx.translate(centerX, centerY);
+                ctx.rotate(pitchAngle);
+                ctx.translate(-centerX, -centerY);
+
+                // Build closed airfoil path (leading edge -> upper surface -> trailing edge -> lower surface)
+                ctx.beginPath();
+                for (let i = 0; i <= steps; i++) {
+                    const u = i / steps;
+                    const px = leadX + u * chordLength;
+                    const { upperY } = airfoilSurfaceOffset(u, geom);
+                    if (i === 0) ctx.moveTo(px, centerY + upperY);
+                    else ctx.lineTo(px, centerY + upperY);
+                }
+                for (let i = steps; i >= 0; i--) {
+                    const u = i / steps;
+                    const px = leadX + u * chordLength;
+                    const { lowerY } = airfoilSurfaceOffset(u, geom);
+                    ctx.lineTo(px, centerY + lowerY);
+                }
+                ctx.closePath();
+
+                // Airfoil body fill and crisp cyan leading/outline highlight
+                const wingGrad = ctx.createLinearGradient(leadX, centerY - 25, trailX, centerY + 20);
+                wingGrad.addColorStop(0, '#1E3A5F');
+                wingGrad.addColorStop(1, '#0F1E36');
+                ctx.fillStyle = wingGrad;
+                ctx.fill();
+
+                ctx.lineWidth = 2;
+                ctx.strokeStyle = '#38BDF8';
+                ctx.stroke();
+
+                // Chord reference dashed line
+                ctx.save();
+                ctx.setLineDash([4, 4]);
+                ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.moveTo(leadX, centerY);
+                ctx.lineTo(trailX, centerY);
+                ctx.stroke();
+                ctx.restore();
+
+                ctx.restore();
+
+                // Lift vector arrow above airfoil scaled by calculated lift (L) and air density (rho)
+                if (simState.valid && simState.liftN > 0) {
+                    const liftNorm = Math.min(1, Math.log10(simState.liftN + 10) / 6.2);
+                    const arrowLen = 16 + liftNorm * 38;
+                    const arrowX = centerX;
+                    const arrowBaseY = centerY - 18;
+                    const arrowTipY = Math.max(18, arrowBaseY - arrowLen);
+
+                    ctx.save();
+                    ctx.strokeStyle = '#34D399';
+                    ctx.fillStyle = '#34D399';
+                    ctx.lineWidth = 2.2;
+
+                    ctx.beginPath();
+                    ctx.moveTo(arrowX, arrowBaseY);
+                    ctx.lineTo(arrowX, arrowTipY);
+                    ctx.stroke();
+
+                    // Arrowhead
+                    ctx.beginPath();
+                    ctx.moveTo(arrowX, arrowTipY - 2);
+                    ctx.lineTo(arrowX - 5, arrowTipY + 7);
+                    ctx.lineTo(arrowX + 5, arrowTipY + 7);
+                    ctx.closePath();
+                    ctx.fill();
+
+                    // Label "L" next to vector
+                    ctx.font = '600 11px "JetBrains Mono", monospace';
+                    ctx.fillText('L', arrowX + 8, arrowTipY + 9);
+                    ctx.restore();
+                }
+            }
+
+            // Render a single frame of the airflow simulation
+            function renderAirflowFrame(timestamp) {
+                if (lastTimestamp === null) lastTimestamp = timestamp;
+                const dt = Math.min((timestamp - lastTimestamp) / 1000, 0.05);
+                lastTimestamp = timestamp;
+
+                const geom = getAirfoilGeometry();
+
+                // Speed scales with airspeed (v); density & lift add subtle visual intensity
+                const speedPxPerSec = simState.valid ? Math.min(280, simState.v * 2.2) : 0;
+                const densityFactor = simState.valid ? Math.min(1.6, Math.max(0.35, simState.rho / 1.225)) : 0.4;
+                const liftGlow = simState.valid ? Math.min(1, Math.log10(simState.liftN + 1) / 6) : 0;
+
+                if (simState.valid && simState.v > 0) {
+                    animTime += dt * (0.6 + simState.v * 0.025);
+                }
+
+                // Clear canvas background
+                ctx.clearRect(0, 0, cssWidth, cssHeight);
+
+                // Subtle suction/pressure zone tint over upper surface when lift is positive
+                if (simState.valid && liftGlow > 0.02) {
+                    const suctionGrad = ctx.createRadialGradient(
+                        geom.centerX,
+                        geom.centerY - 26,
+                        8,
+                        geom.centerX,
+                        geom.centerY - 26,
+                        geom.chordLength * 0.65
+                    );
+                    suctionGrad.addColorStop(0, `rgba(56, 189, 248, ${0.06 + liftGlow * 0.14})`);
+                    suctionGrad.addColorStop(1, 'rgba(56, 189, 248, 0)');
+                    ctx.fillStyle = suctionGrad;
+                    ctx.fillRect(0, 0, cssWidth, cssHeight);
+                }
+
+                // Draw animated streamlines
+                const samples = 44;
+                streamlines.forEach((line) => {
+                    const baseY = line.baseYNorm * cssHeight;
+                    const isUpperStream = baseY < geom.centerY;
+
+                    // Upper streamlines accelerate slightly faster as CL increases
+                    const localSpeedMult = isUpperStream
+                        ? 1 + Math.min(0.55, geom.clFactor * 0.25)
+                        : Math.max(0.65, 1 - Math.min(0.25, geom.clFactor * 0.1));
+
+                    const strokeAlpha = Math.min(0.85, (0.25 + 0.35 * densityFactor) + (isUpperStream ? liftGlow * 0.2 : 0));
+                    ctx.strokeStyle = isUpperStream
+                        ? `rgba(56, 189, 248, ${strokeAlpha.toFixed(2)})`
+                        : `rgba(148, 163, 184, ${(strokeAlpha * 0.85).toFixed(2)})`;
+                    ctx.lineWidth = isUpperStream && simState.cl > 0.8 ? 1.8 : 1.35;
+
+                    ctx.beginPath();
+                    for (let s = 0; s <= samples; s++) {
+                        const x = (s / samples) * cssWidth;
+                        const y = computeStreamlineY(x, baseY, geom, animTime);
+                        if (s === 0) ctx.moveTo(x, y);
+                        else ctx.lineTo(x, y);
+                    }
+                    ctx.stroke();
+
+                    // Animated flow pulses (chevrons/dashes) moving left-to-right along each streamline
+                    if (simState.valid && speedPxPerSec > 0.5) {
+                        const spacing = Math.max(58, 105 - simState.v * 0.35);
+                        const offset = ((animTime * speedPxPerSec * localSpeedMult) + line.phase * spacing) % spacing;
+
+                        ctx.fillStyle = isUpperStream
+                            ? `rgba(125, 211, 252, ${Math.min(0.95, 0.45 + liftGlow * 0.45)})`
+                            : `rgba(203, 213, 225, ${Math.min(0.8, 0.35 + densityFactor * 0.3)})`;
+
+                        for (let px = -spacing + offset; px < cssWidth + spacing; px += spacing) {
+                            const py = computeStreamlineY(px, baseY, geom, animTime);
+                            const pulseLen = Math.min(12, 4 + simState.v * 0.06);
+
+                            ctx.beginPath();
+                            ctx.moveTo(px + pulseLen * 0.5, py);
+                            ctx.lineTo(px - pulseLen * 0.5, py - 2.6);
+                            ctx.lineTo(px - pulseLen * 0.3, py);
+                            ctx.lineTo(px - pulseLen * 0.5, py + 2.6);
+                            ctx.closePath();
+                            ctx.fill();
+                        }
+                    }
+                });
+
+                // Draw airfoil and lift force vector on top of streamlines
+                drawAirfoilAndLift(geom);
+
+                // Airflow direction badge inside top-left of canvas
+                ctx.font = '500 10px "JetBrains Mono", monospace';
+                ctx.fillStyle = 'rgba(148, 163, 184, 0.8)';
+                ctx.fillText(simState.valid && simState.v > 0 ? 'FLOW \u2192' : 'FLOW: 0 m/s', 10, 18);
+
+                requestAnimationFrame(renderAirflowFrame);
+            }
+
+            // Form submit handler (prominent "Calculate Lift" button)
+            form.addEventListener('submit', function(e) {
+                e.preventDefault();
+                calculateLift();
+            });
+
+            // Live calculation as the user types
+            Object.values(inputs).forEach((input) => {
+                input.addEventListener('input', calculateLift);
+            });
+
+            // Reset to default aerospace values
+            resetBtn.addEventListener('click', function() {
+                Object.keys(DEFAULTS).forEach((key) => {
+                    inputs[key].value = DEFAULTS[key];
+                });
+                calculateLift();
+            });
+
+            // Handle responsive canvas resize
+            window.addEventListener('resize', resizeAirflowCanvas);
+
+            // Initialize calculation, canvas size, and animation loop
+            resizeAirflowCanvas();
+            calculateLift();
+            requestAnimationFrame(renderAirflowFrame);
+        })();
+    </script>
+</body>
+</html>
